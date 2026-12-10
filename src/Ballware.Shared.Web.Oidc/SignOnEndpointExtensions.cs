@@ -6,6 +6,8 @@ using Ballware.Shared.Web.Session;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
@@ -16,15 +18,24 @@ namespace Ballware.Shared.Web.Oidc;
 
 public static class SignOnEndpointExtensions
 {
+    internal const string SignOnLogCategory = "Ballware.Shared.Web.Oidc.SignOn";
+
     public static IEndpointRouteBuilder MapBallwareSignOnEndpoint(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/signon/{idToken}", HandleSignOnAsync)
+        app.MapGet("/signon/{accessToken}", HandleSignOnAsync)
             .ExcludeFromDescription();
 
         return app;
     }
 
-    private static async Task<IResult> HandleSignOnAsync(HttpContext context, ISessionPrincipalProvider principalProvider, IOptions<BrowserAuthorizationOptions> options, ConfigurationManager<OpenIdConnectConfiguration> configurationManager, string idToken, string? redirect)
+    private static async Task<IResult> HandleSignOnAsync(
+        HttpContext context,
+        ISessionPrincipalProvider principalProvider,
+        IOptions<BrowserAuthorizationOptions> options,
+        ConfigurationManager<OpenIdConnectConfiguration> configurationManager,
+        ILoggerFactory loggerFactory,
+        string accessToken,
+        string? redirect)
     {
         if (!IsSafeRedirect(redirect, context.Request, options.Value.SignOnAllowedHosts, options.Value.SignOnAllowedRedirectPathPrefixes))
         {
@@ -42,26 +53,66 @@ public static class SignOnEndpointExtensions
             ValidateLifetime = true,
         };
 
-        if (!handler.CanReadToken(idToken))
+        if (!handler.CanReadToken(accessToken))
         {
             return Results.Unauthorized();
         }
 
-        var jsonWebToken = handler.ReadJsonWebToken(idToken);
+        var jsonWebToken = handler.ReadJsonWebToken(accessToken);
 
         var result = await handler.ValidateTokenAsync(jsonWebToken, validationParameters);
 
-        if (result.IsValid)
+        if (!result.IsValid)
         {
-            var identity = new ClaimsIdentity(jsonWebToken.Claims, "Bearer");
-            var principal = new ClaimsPrincipal(identity);
-
-            await principalProvider.StorePrincipalAsync(context, principal);
-
-            return Results.Redirect(redirect);
+            return Results.Unauthorized();
         }
 
-        return Results.Unauthorized();
+        var identity = new ClaimsIdentity(jsonWebToken.Claims, "Bearer");
+        var principal = new ClaimsPrincipal(identity);
+
+        var sessionId = await principalProvider.StorePrincipalAsync(context, principal);
+
+        await ExchangeAndStoreTokensAsync(context.RequestServices, sessionId, accessToken, loggerFactory.CreateLogger(SignOnLogCategory));
+
+        return Results.Redirect(redirect);
+    }
+
+    /// <summary>
+    /// Optionales Token-Handling beim Signon: wenn ein <see cref="ISignOnTokenExchanger"/> registriert ist,
+    /// wird das Access-Token exchanged und das Ergebnis über den <see cref="ISessionTokenStore"/> abgelegt.
+    /// Fehler beim Exchange (oder fehlender Store) werden geloggt und brechen den Signon nicht ab —
+    /// die Session läuft dann ohne delegierte Tokens weiter. Ohne registrierten Hook bleibt das
+    /// bisherige Verhalten (nur Principal wird gespeichert).
+    /// </summary>
+    internal static async Task ExchangeAndStoreTokensAsync(IServiceProvider services, string sessionId, string accessToken, ILogger logger)
+    {
+        var exchanger = services.GetService<ISignOnTokenExchanger>();
+
+        if (exchanger == null)
+        {
+            return;
+        }
+
+        try
+        {
+            var tokens = await exchanger.ExchangeAsync(accessToken);
+
+            if (tokens == null)
+            {
+                return;
+            }
+
+            var tokenStore = services.GetService<ISessionTokenStore>();
+
+            if (tokenStore != null)
+            {
+                await tokenStore.SaveAsync(sessionId, tokens);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Token exchange during sign-on failed; the session continues without delegated tokens.");
+        }
     }
 
     internal static bool IsSafeRedirect([NotNullWhen(true)] string? redirect, HttpRequest request, string[] allowedHosts, string[] allowedRedirectPathPrefixes)

@@ -12,6 +12,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(options);
         services.AddDataProtection();
         services.AddSingleton<ISessionPrincipalProvider, SessionPrincipalProvider>();
+        services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, SessionPrincipalAuthenticationHandler>(SessionAuthenticationSchemes.DistributedSession, null);
 

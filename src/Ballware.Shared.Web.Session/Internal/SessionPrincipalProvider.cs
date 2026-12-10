@@ -38,7 +38,7 @@ class SessionPrincipalProvider : ISessionPrincipalProvider
         return null;
     }
 
-    public async Task StorePrincipalAsync(HttpContext context, ClaimsPrincipal principal)
+    public async Task<string> StorePrincipalAsync(HttpContext context, ClaimsPrincipal principal)
     {
         var sessionId = Guid.NewGuid().ToString();
 
@@ -64,5 +64,7 @@ class SessionPrincipalProvider : ISessionPrincipalProvider
             Path = "/",
             Expires = DateTimeOffset.UtcNow.AddMinutes(Options.SessionCacheExpirationInMinutes)
         });
+
+        return sessionId;
     }
 }

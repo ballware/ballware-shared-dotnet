@@ -31,6 +31,7 @@ public class BrowserAuthorizationExtensionsTests
             ["Authorization:Authority"] = "https://idp.example/realms/ballware",
             ["Authorization:Audience"] = "metaApi",
             ["Authorization:ClientId"] = "llm-app",
+            ["Authorization:ClientSecret"] = "client-secret-1",
             ["Authorization:RequiredUserScope"] = "mlApi",
             ["Authorization:RequireHttpsMetadata"] = "false",
             ["Authorization:PublicBaseUrl"] = "https://llm.example"
@@ -180,8 +181,27 @@ public class BrowserAuthorizationExtensionsTests
         {
             Assert.That(boundOptions.Authority, Is.EqualTo("https://idp.example/realms/ballware"));
             Assert.That(boundOptions.ClientId, Is.EqualTo("llm-app"));
+            Assert.That(boundOptions.ClientSecret, Is.EqualTo("client-secret-1"));
             Assert.That(boundOptions.SignOnAllowedHosts, Is.Empty);
             Assert.That(boundOptions.SignOnAllowedRedirectPathPrefixes, Is.Empty);
         });
+    }
+
+    [Test]
+    public void AddBallwareBrowserAuthorization_PassesClientSecretToOpenIdConnectOptions()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+
+        var options = CreateOptions();
+        options.ClientSecret = "client-secret-1";
+
+        services.AddBallwareBrowserAuthorization(options, new WebSessionOptions());
+
+        var provider = services.BuildServiceProvider();
+        var openIdConnectOptions = provider.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+            .Get(OpenIdConnectDefaults.AuthenticationScheme);
+
+        Assert.That(openIdConnectOptions.ClientSecret, Is.EqualTo("client-secret-1"));
     }
 }
