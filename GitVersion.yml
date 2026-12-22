@@ -13,7 +13,7 @@ calculation:
     develop:
       regex: ^develop$
       increment: Minor
-      mode: ContinuousDeployment
+      mode: ContinuousDelivery
       source-branches:
         - main
         - feature
@@ -22,14 +22,16 @@ calculation:
     feature:
       regex: ^feature[/-]
       increment: Minor
-      mode: ContinuousDeployment
+      mode: ContinuousDelivery
+      label: alpha
       source-branches:
         - develop
 
     bugfix:
       regex: ^bugfix[/-]
       increment: Patch
-      mode: ContinuousDeployment
+      mode: ContinuousDelivery
+      label: alpha
       source-branches:
         - develop
         - main
