@@ -20,7 +20,19 @@ public static class OpenIdConnectSessionOptionsExtensions
                 var sessionProvider = httpContext.RequestServices.GetRequiredService<ISessionPrincipalProvider>();
 
                 var principal = context.Principal!;
-                await sessionProvider.StorePrincipalAsync(httpContext, principal);
+                var sessionId = await sessionProvider.StorePrincipalAsync(httpContext, principal);
+
+                var tokenEndpointResponse = context.TokenEndpointResponse;
+
+                if (tokenEndpointResponse?.AccessToken != null)
+                {
+                    var tokenStore = httpContext.RequestServices.GetService<ISessionTokenStore>();
+
+                    if (tokenStore != null)
+                    {
+                        await tokenStore.SaveAsync(sessionId, new SessionTokens(tokenEndpointResponse.AccessToken, tokenEndpointResponse.RefreshToken));
+                    }
+                }
 
                 if (sessionOptions.SuppressDefaultSessionCookie)
                 {

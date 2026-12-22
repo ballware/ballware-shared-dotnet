@@ -68,7 +68,7 @@ public static class BrowserAuthorizationExtensions
             {
                 openIdConnectOptions.Authority = options.Authority;
                 openIdConnectOptions.ClientId = options.ClientId;
-                openIdConnectOptions.ClientSecret = null;
+                openIdConnectOptions.ClientSecret = options.ClientSecret;
                 openIdConnectOptions.ResponseType = "code";
                 openIdConnectOptions.Scope.Add("openid");
                 openIdConnectOptions.Scope.Add("profile");
@@ -140,6 +140,7 @@ public static class BrowserAuthorizationExtensions
             options.Authority = instance.Authority;
             options.Audience = instance.Audience;
             options.ClientId = instance.ClientId;
+            options.ClientSecret = instance.ClientSecret;
             options.Issuer = instance.Issuer;
             options.RequireHttpsMetadata = instance.RequireHttpsMetadata;
             options.RequiredUserScope = instance.RequiredUserScope;

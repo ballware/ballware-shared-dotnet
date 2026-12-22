@@ -113,7 +113,7 @@ public static class TenantableEditingEndpoint
         app.MapPost(basePath + "/exporturl", TenantableEndpointHandlerFactory.CreateExportUrlHandler<TEntity>(application, entity))
             .RequireAuthorization(authorizationScope)
             .DisableAntiforgery()
-            .Accepts<IFormCollection>("application/x-www-form-urlencoded")
+            .Accepts<Dictionary<string, string[]>>("application/x-www-form-urlencoded")
             .Produces<ExportUrlResult>()
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound)

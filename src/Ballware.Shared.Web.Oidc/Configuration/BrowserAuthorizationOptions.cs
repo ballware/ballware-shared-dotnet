@@ -13,6 +13,8 @@ public class BrowserAuthorizationOptions
     [Required]
     public required string ClientId { get; set; }
 
+    public string? ClientSecret { get; set; }
+
     public string? Issuer { get; set; }
 
     public bool RequireHttpsMetadata { get; set; } = true;
