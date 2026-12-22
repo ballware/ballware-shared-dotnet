@@ -64,7 +64,7 @@ app.MapTenantableEditingApi<MyEditable>(
 
 - Multi-value query parameters collapse to one pipe-joined string `|v1|v2|` before reaching the
   repository (`TenantableEndpointHandlerFactory.GetQueryParams`); `export` reads the raw request
-  query, `exporturl` reads the **form body** (`Accepts<IFormCollection>("application/x-www-form-urlencoded")`).
+  query, `exporturl` reads the **form body** (`Accepts<Dictionary<string, string[]>>("application/x-www-form-urlencoded")`; Swashbuckle cannot schema `IFormCollection` and would emit a bogus `KeyValuePair`2` component).
 - `remove/{id}` looks the entry up under query identifier `primary` (factory constant
   `DefaultQuery = "primary"`); a missing entry is 404, a hook veto (`RemoveResult.Result = false`)
   becomes 400 with the messages joined into one exception string.
